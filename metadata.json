@@ -1,0 +1,6 @@
+{
+  "name": "Daily office tasks",
+  "description": "A minimal personal task dashboard for office work in pitch black with frosted glass panels and an Apple-style layout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
