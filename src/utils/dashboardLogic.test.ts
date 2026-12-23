@@ -75,8 +75,9 @@ const SAMPLE_STATE: DashboardState = {
   tasks: SAMPLE_TASKS,
 };
 
-test('INITIAL_STATE starts with no tasks and no inject payload', () => {
+test('INITIAL_STATE starts with no tasks, no routines, and no inject payload', () => {
   assert.deepEqual(INITIAL_STATE.tasks, []);
+  assert.deepEqual(INITIAL_STATE.routines, []);
   assert.equal(INITIAL_STATE.inject, undefined);
 });
 

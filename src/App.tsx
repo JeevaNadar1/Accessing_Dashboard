@@ -58,8 +58,16 @@ function loadInitialState(): DashboardState {
     if (!localStorage.getItem('jt2-tasks-cleared-v1')) {
       localStorage.removeItem('jt2-dash');
       localStorage.setItem('jt2-tasks-cleared-v1', '1');
+      localStorage.setItem('jt2-routines-cleared-v1', '1');
     } else {
       local = JSON.parse(localStorage.getItem('jt2-dash') || 'null');
+      if (!localStorage.getItem('jt2-routines-cleared-v1')) {
+        if (local && typeof local === 'object') {
+          local = { ...local, routines: [] };
+          localStorage.setItem('jt2-dash', JSON.stringify(local));
+        }
+        localStorage.setItem('jt2-routines-cleared-v1', '1');
+      }
     }
   } catch {
     local = null;
