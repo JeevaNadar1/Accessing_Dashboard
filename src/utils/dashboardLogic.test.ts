@@ -15,9 +15,70 @@ import {
   getWeekDays,
 } from './dashboardLogic';
 import { INITIAL_STATE } from '../data/initialState';
-import type { Task } from '../types/dashboard';
+import type { DashboardState, Task } from '../types/dashboard';
 
 const TODAY = '2026-12-23';
+
+const SAMPLE_TASKS: Task[] = [
+  {
+    id: 't1',
+    t: 'DR Sprinto follow-up',
+    cat: 'fluid',
+    pri: 1,
+    due: TODAY,
+    est: 45,
+    st: 'doing',
+    who: '',
+    note: '',
+    doneAt: null,
+  },
+  {
+    id: 't2',
+    t: 'Waiting item',
+    cat: 'fluid',
+    pri: 2,
+    due: '2026-12-22',
+    est: 30,
+    st: 'wait',
+    who: 'Rinkesh',
+    note: '',
+    doneAt: null,
+  },
+  {
+    id: 't3',
+    t: 'Completed item',
+    cat: 'general',
+    pri: 2,
+    due: TODAY,
+    est: 15,
+    st: 'done',
+    who: '',
+    note: '',
+    doneAt: TODAY,
+  },
+  {
+    id: 't4',
+    t: 'Tomorrow item',
+    cat: 'indoeuro',
+    pri: 3,
+    due: '2026-12-24',
+    est: 20,
+    st: 'todo',
+    who: '',
+    note: '',
+    doneAt: null,
+  },
+];
+
+const SAMPLE_STATE: DashboardState = {
+  ...INITIAL_STATE,
+  tasks: SAMPLE_TASKS,
+};
+
+test('INITIAL_STATE starts with no tasks and no inject payload', () => {
+  assert.deepEqual(INITIAL_STATE.tasks, []);
+  assert.equal(INITIAL_STATE.inject, undefined);
+});
 
 test('date math and formatters match expected output', () => {
   assert.equal(diffDays('2026-12-25', TODAY), 2);
@@ -51,22 +112,26 @@ test('getDueInfo flags overdue open tasks and leaves completed tasks neutral', (
   assert.deepEqual(getDueInfo({ ...base, due: '' }, TODAY), { txt: 'No date', cls: '' });
 });
 
-test('computeHeaderStats and getTodaySections match initial seed data for 2026-12-23', () => {
-  const stats = computeHeaderStats(INITIAL_STATE.tasks, TODAY);
-  assert.equal(stats.kpis[0].label, 'Due today');
-  assert.equal(stats.kpis[0].value, 4); // dr-1223-1, f-1221-1, f-1223-2, g-1223-3
-  assert.equal(stats.kpis[1].value, 1); // s-261222-5 waiting on due 2026-12-22
-  assert.equal(stats.kpis[2].value, 2); // dr-1223-1, dr-1226-1
+test('computeHeaderStats and getTodaySections handle empty and populated task lists', () => {
+  const emptyStats = computeHeaderStats([], TODAY);
+  assert.equal(emptyStats.subtitle, 'No tasks yet');
+  assert.equal(emptyStats.kpis[0].value, 0);
 
-  const sections = getTodaySections(INITIAL_STATE.tasks, TODAY);
+  const stats = computeHeaderStats(SAMPLE_TASKS, TODAY);
+  assert.equal(stats.kpis[0].value, 1); // due today open
+  assert.equal(stats.kpis[1].value, 1); // overdue
+  assert.equal(stats.kpis[2].value, 1); // doing
+  assert.equal(stats.kpis[3].value, 1); // done today
+
+  const sections = getTodaySections(SAMPLE_TASKS, TODAY);
   assert.equal(sections.over.length, 1);
-  assert.equal(sections.todayOpen.length, 5); // 4 due today + dr-1226-1 doing
-  assert.ok(sections.doneToday.length > 0);
-  assert.ok(sections.next.length > 0);
+  assert.equal(sections.todayOpen.length, 1);
+  assert.equal(sections.doneToday.length, 1);
+  assert.equal(sections.next.length, 1);
 });
 
 test('getFilteredTasks applies search, category, priority, and status filters', () => {
-  const res = getFilteredTasks(INITIAL_STATE.tasks, {
+  const res = getFilteredTasks(SAMPLE_TASKS, {
     tab: 'all',
     q: 'sprinto',
     fc: 'fluid',
@@ -74,12 +139,12 @@ test('getFilteredTasks applies search, category, priority, and status filters', 
     fs: 'open',
     wk: 0,
   });
-  assert.ok(res.length >= 3);
-  assert.ok(res.every((t) => t.cat === 'fluid' && t.pri === 1 && t.st !== 'done'));
+  assert.equal(res.length, 1);
+  assert.equal(res[0].id, 't1');
 });
 
 test('board, week, insights, and summary generators produce valid structures', () => {
-  const cols = getBoardColumns(INITIAL_STATE.tasks, TODAY);
+  const cols = getBoardColumns(SAMPLE_TASKS, TODAY);
   assert.equal(cols.length, 4);
   assert.deepEqual(
     cols.map((c) => c.status.k),
@@ -91,13 +156,13 @@ test('board, week, insights, and summary generators produce valid structures', (
   assert.equal(week.days[0], '2026-12-21'); // Monday
   assert.equal(week.days[5], '2026-12-26'); // Saturday
 
-  const insights = getInsightsData(INITIAL_STATE, TODAY);
+  const insights = getInsightsData(SAMPLE_STATE, TODAY);
   assert.equal(insights.days.length, 7);
   assert.equal(insights.byCat.length, 4);
-  assert.ok(insights.week7 > 0);
+  assert.equal(insights.week7, 1);
 
-  const summary = buildEndOfDaySummary(INITIAL_STATE.tasks, TODAY);
+  const summary = buildEndOfDaySummary(SAMPLE_TASKS, TODAY);
   assert.ok(summary.includes('End of day update'));
-  assert.ok(summary.includes('In progress (2)'));
+  assert.ok(summary.includes('In progress (1)'));
   assert.ok(summary.includes('Waiting on others (1)'));
 });

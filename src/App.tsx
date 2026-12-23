@@ -55,7 +55,12 @@ const DEFAULT_TIMER: TimerState = {
 function loadInitialState(): DashboardState {
   let local: DashboardState | null = null;
   try {
-    local = JSON.parse(localStorage.getItem('jt2-dash') || 'null');
+    if (!localStorage.getItem('jt2-tasks-cleared-v1')) {
+      localStorage.removeItem('jt2-dash');
+      localStorage.setItem('jt2-tasks-cleared-v1', '1');
+    } else {
+      local = JSON.parse(localStorage.getItem('jt2-dash') || 'null');
+    }
   } catch {
     local = null;
   }
