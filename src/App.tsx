@@ -1,6 +1,4 @@
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AuthGate } from './components/AuthGate';
 import { EditModal } from './components/EditModal';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
@@ -11,7 +9,6 @@ import { InsightsView } from './components/views/InsightsView';
 import { TodayView } from './components/views/TodayView';
 import { WeekView } from './components/views/WeekView';
 import { INITIAL_STATE } from './data/initialState';
-import { auth, authFetch, logOut } from './lib/firebase';
 import type {
   CategoryKey,
   DashboardState,
@@ -95,13 +92,19 @@ function emptyDashboard(): DashboardState {
   };
 }
 
+function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  return fetch(input, { ...init, headers });
+}
+
 export default function App() {
   const today = useMemo(() => ymd(new Date()), []);
   const isXmas = useMemo(() => isChristmas(today), [today]);
   const isNY = useMemo(() => isNewYearsDay(today), [today]);
-  const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [loadingData, setLoadingData] = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   const [state, setState] = useState<DashboardState>(emptyDashboard);
@@ -186,7 +189,7 @@ export default function App() {
     setLoadingData(true);
     setLoadError('');
     try {
-      const res = await authFetch('/api/dashboard');
+      const res = await apiFetch('/api/dashboard');
       const contentType = res.headers.get('content-type') || '';
       if (!res.ok) {
         const body = contentType.includes('application/json')
@@ -228,7 +231,7 @@ export default function App() {
         showToast(DAY_OFF_TOAST, false);
         void Promise.all(
           movedTasks.map((mt) =>
-            authFetch(`/api/tasks/${encodeURIComponent(mt.id)}`, {
+            apiFetch(`/api/tasks/${encodeURIComponent(mt.id)}`, {
               method: 'PATCH',
               body: JSON.stringify({ due: mt.due }),
             }),
@@ -248,28 +251,8 @@ export default function App() {
   }, [showToast]);
 
   useEffect(() => {
-    if (!auth) {
-      setAuthReady(true);
-      return;
-    }
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-      if (!nextUser) {
-        setState(emptyDashboard());
-        undoRef.current = [];
-        setLoadError('');
-        setSyncText('');
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (user) {
-      void fetchDashboard();
-    }
-  }, [user, fetchDashboard]);
+    void fetchDashboard();
+  }, [fetchDashboard]);
 
   useEffect(() => {
     try {
@@ -306,7 +289,7 @@ export default function App() {
       }));
       markSaving();
       try {
-        const res = await authFetch('/api/focus', {
+        const res = await apiFetch('/api/focus', {
           method: 'POST',
           body: JSON.stringify({ day: today, minutes: doneMins }),
         });
@@ -325,7 +308,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!timer.end || !user) return;
+    if (!timer.end) return;
     const s = Math.max(0, Math.round((timer.end - nowMs) / 1000));
     if (s === 0) {
       const doneMins = timer.mins;
@@ -333,7 +316,7 @@ export default function App() {
       void persistFocusSession(doneMins);
       showToast(`${doneMins}-minute focus session done`, false);
     }
-  }, [timer.end, timer.mins, nowMs, user, persistFocusSession, showToast]);
+  }, [timer.end, timer.mins, nowMs, persistFocusSession, showToast]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -343,7 +326,6 @@ export default function App() {
         !e.metaKey &&
         !e.ctrlKey &&
         !editId &&
-        user &&
         target &&
         !/INPUT|TEXTAREA|SELECT/.test(target.tagName)
       ) {
@@ -353,7 +335,7 @@ export default function App() {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [editId, user]);
+  }, [editId]);
 
   useEffect(() => {
     return () => {
@@ -374,7 +356,7 @@ export default function App() {
     setState(restored);
     markSaving();
     try {
-      const res = await authFetch('/api/dashboard/restore', {
+      const res = await apiFetch('/api/dashboard/restore', {
         method: 'PUT',
         body: JSON.stringify({
           tasks: restored.tasks,
@@ -431,7 +413,7 @@ export default function App() {
     showToast(dayOff.moved ? DAY_OFF_TOAST : 'Task added', true);
     markSaving();
     try {
-      const res = await authFetch('/api/tasks', {
+      const res = await apiFetch('/api/tasks', {
         method: 'POST',
         body: JSON.stringify(nextTask),
       });
@@ -463,7 +445,7 @@ export default function App() {
     showToast(toastMsg, true);
     markSaving();
     try {
-      const res = await authFetch(`/api/tasks/${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/tasks/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: JSON.stringify(updates),
       });
@@ -554,7 +536,7 @@ export default function App() {
     showToast('Task deleted', true);
     markSaving();
     try {
-      const res = await authFetch(`/api/tasks/${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/tasks/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Failed to delete task.');
@@ -579,7 +561,7 @@ export default function App() {
     }));
     markSaving();
     try {
-      const res = await authFetch(`/api/routines/${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/routines/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: JSON.stringify({ on: nextOn }),
       });
@@ -599,7 +581,7 @@ export default function App() {
     setState((cur) => ({ ...cur, routines: [...cur.routines, routine] }));
     markSaving();
     try {
-      const res = await authFetch('/api/routines', {
+      const res = await apiFetch('/api/routines', {
         method: 'POST',
         body: JSON.stringify(routine),
       });
@@ -620,7 +602,7 @@ export default function App() {
     showToast('Routine removed', true);
     markSaving();
     try {
-      const res = await authFetch(`/api/routines/${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/routines/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Failed to delete routine.');
@@ -638,7 +620,7 @@ export default function App() {
     setState((cur) => ({ ...cur, notes }));
     markSaving();
     try {
-      const res = await authFetch('/api/notes', {
+      const res = await apiFetch('/api/notes', {
         method: 'PUT',
         body: JSON.stringify({ notes }),
       });
@@ -676,7 +658,7 @@ export default function App() {
     showToast(`${removedCount} cleared`, true);
     markSaving();
     try {
-      const res = await authFetch('/api/tasks/clear-old-done', {
+      const res = await apiFetch('/api/tasks/clear-old-done', {
         method: 'POST',
         body: JSON.stringify({ beforeDate: today }),
       });
@@ -687,15 +669,6 @@ export default function App() {
       setState(prev);
       markSaveError();
       showToast('Could not clear completed tasks.', false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    try {
-      await logOut();
-    } catch (error) {
-      console.error('Sign-out failed:', error);
-      showToast('Could not sign out.', false);
     }
   };
 
@@ -717,18 +690,6 @@ export default function App() {
   const handleTimerSetMins = (mins: number) => {
     setTimer({ mins, end: null, left: mins * 60 });
   };
-
-  if (!authReady) {
-    return (
-      <main className="min-h-screen flex items-center justify-center px-6">
-        <div className="text-[15px] text-[var(--mute)]">Loading…</div>
-      </main>
-    );
-  }
-
-  if (!user) {
-    return <AuthGate />;
-  }
 
   const displaySeconds = timer.end
     ? Math.max(0, Math.round((timer.end - nowMs) / 1000))
@@ -761,16 +722,6 @@ export default function App() {
         <span className="sync" id="sync">
           {syncText}
         </span>
-        <button
-          type="button"
-          className="btn text !min-h-[38px] !px-3 !text-[13px]"
-          title={user.email || 'Signed in'}
-          onClick={() => {
-            void handleSignOut();
-          }}
-        >
-          Sign out
-        </button>
       </nav>
 
       {loadError && (

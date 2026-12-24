@@ -17,7 +17,6 @@ import {
   updateRoutineForUser,
   updateTaskForUser,
 } from './src/db/dashboard.ts';
-import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import type { CategoryKey, Priority, Routine, StatusKey, Task } from './src/types/dashboard.ts';
 
 dotenv.config();
@@ -129,19 +128,19 @@ function sendServerError(res: Response, label: string, error: unknown): void {
   res.status(500).json({ error: message });
 }
 
-async function resolveUser(req: AuthRequest) {
-  const uid = req.user!.uid;
-  const email = req.user!.email ?? '';
-  return await getOrCreateUser(uid, email);
+const DEFAULT_WORKSPACE_UID = 'default-workspace';
+
+async function resolveWorkspaceUser() {
+  return await getOrCreateUser(DEFAULT_WORKSPACE_UID, '');
 }
 
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
-  app.get('/api/dashboard', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.get('/api/dashboard', async (_req: Request, res: Response) => {
     try {
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const dashboard = await loadDashboardForUser(user.id);
       res.json(dashboard);
     } catch (error) {
@@ -149,14 +148,14 @@ async function startServer() {
     }
   });
 
-  app.post('/api/tasks', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/tasks', async (req: Request, res: Response) => {
     try {
       const parsed = parseTaskPayload((req.body ?? {}) as Record<string, unknown>);
       if (!parsed) {
         res.status(400).json({ error: 'Invalid task payload.' });
         return;
       }
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const task = await createTaskForUser(user.id, parsed);
       res.status(201).json({ task });
     } catch (error) {
@@ -164,7 +163,7 @@ async function startServer() {
     }
   });
 
-  app.patch('/api/tasks/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.patch('/api/tasks/:id', async (req: Request, res: Response) => {
     try {
       const id = req.params.id;
       if (!isCleanId(id)) {
@@ -200,7 +199,7 @@ async function startServer() {
           typeof body.doneAt === 'string' && DATE_RE.test(body.doneAt) ? body.doneAt : null;
       }
 
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const task = await updateTaskForUser(user.id, id, updates);
       if (!task) {
         res.status(404).json({ error: 'Task not found.' });
@@ -212,14 +211,14 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/tasks/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.delete('/api/tasks/:id', async (req: Request, res: Response) => {
     try {
       const id = req.params.id;
       if (!isCleanId(id)) {
         res.status(400).json({ error: 'Invalid task id.' });
         return;
       }
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const removed = await deleteTaskForUser(user.id, id);
       if (!removed) {
         res.status(404).json({ error: 'Task not found.' });
@@ -231,14 +230,14 @@ async function startServer() {
     }
   });
 
-  app.post('/api/tasks/clear-old-done', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/tasks/clear-old-done', async (req: Request, res: Response) => {
     try {
       const beforeDate = (req.body as Record<string, unknown> | undefined)?.beforeDate;
       if (typeof beforeDate !== 'string' || !DATE_RE.test(beforeDate)) {
         res.status(400).json({ error: 'Invalid date.' });
         return;
       }
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const cleared = await clearOldDoneForUser(user.id, beforeDate);
       res.json({ cleared });
     } catch (error) {
@@ -246,14 +245,14 @@ async function startServer() {
     }
   });
 
-  app.post('/api/routines', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/routines', async (req: Request, res: Response) => {
     try {
       const parsed = parseRoutinePayload((req.body ?? {}) as Record<string, unknown>);
       if (!parsed) {
         res.status(400).json({ error: 'Invalid routine payload.' });
         return;
       }
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const routine = await createRoutineForUser(user.id, parsed);
       res.status(201).json({ routine });
     } catch (error) {
@@ -261,7 +260,7 @@ async function startServer() {
     }
   });
 
-  app.patch('/api/routines/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.patch('/api/routines/:id', async (req: Request, res: Response) => {
     try {
       const id = req.params.id;
       if (!isCleanId(id)) {
@@ -269,7 +268,7 @@ async function startServer() {
         return;
       }
       const on = asDateOrEmpty((req.body as Record<string, unknown> | undefined)?.on);
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const routine = await updateRoutineForUser(user.id, id, on);
       if (!routine) {
         res.status(404).json({ error: 'Routine not found.' });
@@ -281,14 +280,14 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/routines/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.delete('/api/routines/:id', async (req: Request, res: Response) => {
     try {
       const id = req.params.id;
       if (!isCleanId(id)) {
         res.status(400).json({ error: 'Invalid routine id.' });
         return;
       }
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const removed = await deleteRoutineForUser(user.id, id);
       if (!removed) {
         res.status(404).json({ error: 'Routine not found.' });
@@ -300,11 +299,11 @@ async function startServer() {
     }
   });
 
-  app.put('/api/notes', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.put('/api/notes', async (req: Request, res: Response) => {
     try {
       const raw = (req.body as Record<string, unknown> | undefined)?.notes;
       const notes = typeof raw === 'string' ? raw.slice(0, 20000) : '';
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       await updateNotesForUser(user.id, notes);
       res.json({ ok: true });
     } catch (error) {
@@ -312,7 +311,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/focus', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/focus', async (req: Request, res: Response) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const day = body.day;
@@ -327,7 +326,7 @@ async function startServer() {
         res.status(400).json({ error: 'Invalid focus session payload.' });
         return;
       }
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const focus = await addFocusMinutesForUser(user.id, day, Math.round(minutes));
       res.json({ focus });
     } catch (error) {
@@ -335,7 +334,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/dashboard/restore', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.put('/api/dashboard/restore', async (req: Request, res: Response) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const rawTasks = Array.isArray(body.tasks) ? body.tasks : [];
@@ -353,7 +352,7 @@ async function startServer() {
       const notes = typeof body.notes === 'string' ? body.notes.slice(0, 20000) : '';
       const focus = parseFocusMap(body.focus);
 
-      const user = await resolveUser(req);
+      const user = await resolveWorkspaceUser();
       const dashboard = await restoreDashboardForUser(user.id, {
         tasks: parsedTasks,
         routines: parsedRoutines,
