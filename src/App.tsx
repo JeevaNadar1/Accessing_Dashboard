@@ -187,9 +187,22 @@ export default function App() {
     setLoadError('');
     try {
       const res = await authFetch('/api/dashboard');
+      const contentType = res.headers.get('content-type') || '';
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error || 'Could not load your dashboard.');
+        const body = contentType.includes('application/json')
+          ? ((await res.json().catch(() => null)) as { error?: string } | null)
+          : null;
+        throw new Error(
+          body?.error ||
+            (res.status === 404
+              ? 'Backend API (/api/dashboard) is not reachable on this host.'
+              : `Could not load your dashboard (HTTP ${res.status}).`),
+        );
+      }
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          'Backend API (/api/dashboard) did not return JSON. Make sure you are using the AI Studio hosted URL.',
+        );
       }
       const data = (await res.json()) as DashboardState;
       const rawTasks = Array.isArray(data.tasks) ? data.tasks : [];
@@ -224,13 +237,21 @@ export default function App() {
       }
     } catch (error) {
       console.error('Dashboard load error:', error);
-      setLoadError('Could not load your saved data. Please try again.');
+      setLoadError(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Could not load your saved data. Please try again.',
+      );
     } finally {
       setLoadingData(false);
     }
   }, [showToast]);
 
   useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
