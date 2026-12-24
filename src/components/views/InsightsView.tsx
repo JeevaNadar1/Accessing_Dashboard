@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DashboardState } from '../../types/dashboard';
 import { formatDate, formatHours, getInsightsData } from '../../utils/dashboardLogic';
+import { CountUpNumber } from '../CountUpNumber';
 
 interface InsightsViewProps {
   state: DashboardState;
@@ -26,7 +27,9 @@ export function InsightsView({ state, today }: InsightsViewProps) {
       <div className="ins">
         <div className="c2 panel">
           <h3>Completed, last 7 days</h3>
-          <div className="big g">{week7}</div>
+          <div className="big g">
+            <CountUpNumber value={week7} />
+          </div>
           <p className="note" style={{ margin: '8px 0 16px' }}>
             tasks closed{onTimePct !== null ? ` · ${onTimePct}% on or before the due date` : ''}
           </p>
@@ -47,7 +50,9 @@ export function InsightsView({ state, today }: InsightsViewProps) {
 
         <div className="c2 panel">
           <h3>Open by priority</h3>
-          <div className="big">{openCount}</div>
+          <div className="big">
+            <CountUpNumber value={openCount} />
+          </div>
           <p className="note" style={{ margin: '8px 0 16px' }}>
             open tasks
           </p>

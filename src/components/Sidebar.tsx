@@ -9,9 +9,12 @@ interface SidebarProps {
   notes: string;
   focusTodayMins: number;
   today: string;
+  isNY: boolean;
+  showRoutineOnNY: boolean;
   popRid: string | null;
   timer: TimerState;
   displaySeconds: number;
+  onShowRoutineOnNY: () => void;
   onToggleRoutine: (id: string) => void;
   onAddRoutine: (time: string, title: string) => void;
   onDeleteRoutine: (id: string) => void;
@@ -34,9 +37,12 @@ export function Sidebar({
   notes,
   focusTodayMins,
   today,
+  isNY,
+  showRoutineOnNY,
   popRid,
   timer,
   displaySeconds,
+  onShowRoutineOnNY,
   onToggleRoutine,
   onAddRoutine,
   onDeleteRoutine,
@@ -96,15 +102,26 @@ export function Sidebar({
       ? 'Resume'
       : 'Start';
 
+  const rest = isNY && !showRoutineOnNY;
+
   return (
     <aside className="side panel">
       <section>
         <h2>
           Daily routine{' '}
-          <small id="rt-count">{sorted.length ? `${doneCount} of ${sorted.length}` : ''}</small>
+          <small id="rt-count">
+            {rest ? 'Day off' : sorted.length ? `${doneCount} of ${sorted.length}` : ''}
+          </small>
         </h2>
         <ul className="rt" id="rt-list">
-          {sorted.length ? (
+          {rest ? (
+            <li className="mute" style={{ display: 'block', fontSize: 15 }}>
+              No routine today.
+              <button type="button" className="btn" onClick={onShowRoutineOnNY}>
+                Show routine
+              </button>
+            </li>
+          ) : sorted.length ? (
             sorted.map((x) => (
               <li
                 key={x.id}

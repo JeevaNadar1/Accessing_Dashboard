@@ -9,10 +9,18 @@ import {
   formatTime12,
   getBoardColumns,
   getDueInfo,
+  getDayOffDueDate,
   getFilteredTasks,
   getInsightsData,
   getTodaySections,
   getWeekDays,
+  isChristmas,
+  isNewYearsDay,
+  moveDayOffTasks,
+  normalizeEstimate,
+  normalizePriority,
+  NY_DAY,
+  NY_NEXT_DAY,
 } from './dashboardLogic';
 import { INITIAL_STATE } from '../data/initialState';
 import type { DashboardState, Task } from '../types/dashboard';
@@ -166,4 +174,41 @@ test('board, week, insights, and summary generators produce valid structures', (
   assert.ok(summary.includes('End of day update'));
   assert.ok(summary.includes('In progress (1)'));
   assert.ok(summary.includes('Waiting on others (1)'));
+});
+
+test('holiday helpers, normalization, and New Year day-off rollover behave accurately', () => {
+  assert.equal(isChristmas('2026-12-25'), true);
+  assert.equal(isChristmas('2026-12-24'), false);
+  assert.equal(isNewYearsDay(NY_DAY), true);
+  assert.equal(isNewYearsDay(NY_NEXT_DAY), false);
+
+  assert.equal(normalizePriority('urgent'), 1);
+  assert.equal(normalizePriority('HIGH'), 1);
+  assert.equal(normalizePriority('P1'), 1);
+  assert.equal(normalizePriority('medium'), 2);
+  assert.equal(normalizePriority('med'), 2);
+  assert.equal(normalizePriority('normal'), 2);
+  assert.equal(normalizePriority('low'), 3);
+  assert.equal(normalizePriority('p3'), 3);
+  assert.equal(normalizePriority('unknown'), 2);
+
+  assert.equal(normalizeEstimate(''), 30);
+  assert.equal(normalizeEstimate(null), 30);
+  assert.equal(normalizeEstimate(undefined), 30);
+  assert.equal(normalizeEstimate('abc'), 30);
+  assert.equal(normalizeEstimate('45'), 45);
+  assert.equal(normalizeEstimate(0), 0);
+
+  assert.deepEqual(getDayOffDueDate(NY_DAY, 'todo'), { due: NY_NEXT_DAY, moved: true });
+  assert.deepEqual(getDayOffDueDate(NY_DAY, 'done'), { due: NY_DAY, moved: false });
+  assert.deepEqual(getDayOffDueDate('2026-12-25', 'todo'), { due: '2026-12-25', moved: false });
+
+  const { tasks, movedTasks } = moveDayOffTasks([
+    { ...SAMPLE_TASKS[0], id: 'open-ny', due: NY_DAY, st: 'todo' },
+    { ...SAMPLE_TASKS[2], id: 'done-ny', due: NY_DAY, st: 'done' },
+  ]);
+  assert.equal(movedTasks.length, 1);
+  assert.equal(movedTasks[0].id, 'open-ny');
+  assert.equal(tasks[0].due, NY_NEXT_DAY);
+  assert.equal(tasks[1].due, NY_DAY);
 });

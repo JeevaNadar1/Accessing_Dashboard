@@ -5,6 +5,8 @@ import {
   formatDate,
   formatHours,
   getWeekDays,
+  isChristmas,
+  isNewYearsDay,
   isOpen,
   parseDate,
   STN,
@@ -253,16 +255,40 @@ export function WeekView({
             const openTasks = dayTasks.filter(isOpen);
             const mins = openTasks.reduce((sum, t) => sum + (+t.est || 0), 0);
 
+            const isXmasDay = isChristmas(d);
+            const isNYDay = isNewYearsDay(d);
+
             return (
-              <div key={d} className={`day${d === today ? ' now' : ''}`} data-day={d}>
+              <div
+                key={d}
+                className={`day${d === today ? ' now' : ''}${isXmasDay ? ' xmas' : ''}${isNYDay ? ' ny' : ''}`}
+                data-day={d}
+              >
                 <h3>
                   {formatDate(d, { weekday: 'short' })}
                   <b>{parseDate(d).getDate()}</b>
                   <small>
-                    {openTasks.length} open
-                    {mins ? ` · ${formatHours(mins)}` : ''}
+                    {isNYDay
+                      ? 'Day off'
+                      : `${openTasks.length} open${mins ? ` · ${formatHours(mins)}` : ''}`}
                   </small>
                 </h3>
+                {isNYDay && (
+                  <>
+                    <i className="nypic" aria-hidden="true" />
+                    <p className="nytx">Happy New Year</p>
+                    <p className="nyno">No tasks</p>
+                  </>
+                )}
+                {isXmasDay && (
+                  <>
+                    <i className="xpic" aria-hidden="true" />
+                    <p className="xm">
+                      <span>Merry</span>
+                      <span>Christmas</span>
+                    </p>
+                  </>
+                )}
                 {dayTasks.map((t) => (
                   <button
                     key={t.id}

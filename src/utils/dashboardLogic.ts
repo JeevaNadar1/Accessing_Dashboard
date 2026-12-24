@@ -9,6 +9,58 @@ import type {
   UIState,
 } from '../types/dashboard';
 
+export const NY_DAY = '2027-01-01';
+export const NY_NEXT_DAY = '2027-01-02';
+export const DAY_OFF_TOAST = '1 Jan is a day off. Moved to Sat, 2 Jan';
+
+export const isChristmas = (day: string): boolean => day.endsWith('-12-25');
+export const isNewYearsDay = (day: string): boolean => day === NY_DAY;
+
+const PRIORITY_MAP: Record<string, Priority> = {
+  '1': 1,
+  '2': 2,
+  '3': 3,
+  urgent: 1,
+  high: 1,
+  med: 2,
+  medium: 2,
+  normal: 2,
+  low: 3,
+};
+
+export function normalizePriority(value: unknown): Priority {
+  if (value === 1 || value === 2 || value === 3) return value;
+  const key = String(value ?? '').trim().toLowerCase().replace(/^p/, '');
+  return PRIORITY_MAP[key] ?? 2;
+}
+
+export function normalizeEstimate(value: unknown): number {
+  if (value === '' || value === null || value === undefined) return 30;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 30;
+}
+
+export function getDayOffDueDate(due: string, st: StatusKey): { due: string; moved: boolean } {
+  if (due === NY_DAY && st !== 'done') {
+    return { due: NY_NEXT_DAY, moved: true };
+  }
+  return { due, moved: false };
+}
+
+export function moveDayOffTasks(tasks: Task[]): { tasks: Task[]; movedTasks: Task[] } {
+  const movedTasks: Task[] = [];
+  const next = tasks.map((t) => {
+    const res = getDayOffDueDate(t.due, t.st);
+    if (res.moved) {
+      const updated = { ...t, due: res.due };
+      movedTasks.push(updated);
+      return updated;
+    }
+    return t;
+  });
+  return { tasks: next, movedTasks };
+}
+
 export const CATS: CategoryMeta[] = [
   { k: 'general', n: 'General', c: '#DADCE0' },
   { k: 'fluid', n: 'Fluid AI', c: '#4285F4' },
@@ -108,10 +160,16 @@ export function normalizeState(raw: DashboardState | null, embedded: DashboardSt
   const cloned: DashboardState = state
     ? JSON.parse(JSON.stringify(state))
     : freshState();
-  cloned.tasks = (cloned.tasks || []).map((t) => ({
-    ...t,
-    cat: CAT[t.cat] ? t.cat : 'general',
-  }));
+  cloned.tasks = (cloned.tasks || []).map((t) => {
+    const normalized: Task = {
+      ...t,
+      cat: CAT[t.cat] ? t.cat : 'general',
+      pri: normalizePriority(t.pri),
+      est: normalizeEstimate(t.est),
+    };
+    const dayOff = getDayOffDueDate(normalized.due, normalized.st);
+    return dayOff.moved ? { ...normalized, due: dayOff.due } : normalized;
+  });
   cloned.focus = cloned.focus || {};
   cloned.routines = cloned.routines || [];
   cloned.applied = cloned.applied || [];

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { StatusKey, Task } from '../../types/dashboard';
-import { getTodaySections } from '../../utils/dashboardLogic';
+import { getTodaySections, isNewYearsDay, isOpen } from '../../utils/dashboardLogic';
 import { TaskRow } from '../TaskRow';
 
 interface TodayViewProps {
@@ -12,6 +12,7 @@ interface TodayViewProps {
   onStatusChange: (id: string, status: StatusKey) => void;
   onEdit: (id: string) => void;
   onFocusAdd: () => void;
+  onOpenAll: () => void;
 }
 
 export function TodayView({
@@ -23,7 +24,28 @@ export function TodayView({
   onStatusChange,
   onEdit,
   onFocusAdd,
+  onOpenAll,
 }: TodayViewProps) {
+  if (isNewYearsDay(today)) {
+    const openCount = tasks.filter(isOpen).length;
+    return (
+      <div className="empty panel off">
+        <b>No tasks today</b>
+        <p>
+          Enjoy the day off.
+          {openCount
+            ? ` ${openCount} open task${openCount === 1 ? ' is' : 's are'} waiting for you from Saturday, 2 January.`
+            : ''}
+        </p>
+        {openCount > 0 && (
+          <button type="button" className="btn" onClick={onOpenAll}>
+            See open tasks
+          </button>
+        )}
+      </div>
+    );
+  }
+
   if (!tasks.length) {
     return (
       <div className="empty panel">

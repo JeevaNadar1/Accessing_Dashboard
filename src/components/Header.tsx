@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import type { CategoryKey, Priority, Task } from '../types/dashboard';
-import { CATS, computeHeaderStats } from '../utils/dashboardLogic';
+import {
+  CATS,
+  computeHeaderStats,
+  isChristmas,
+  isNewYearsDay,
+  NY_NEXT_DAY,
+} from '../utils/dashboardLogic';
 import { CalendarInput } from './CalendarInput';
+import { CountUpNumber } from './CountUpNumber';
 import { GlassSelect } from './GlassSelect';
 import { SlidingSeg } from './SlidingSeg';
 
@@ -35,10 +42,13 @@ const EST_OPTIONS = [
 ];
 
 export function Header({ tasks, today, titleInputRef, onAddTask }: HeaderProps) {
+  const xm = isChristmas(today);
+  const isNY = isNewYearsDay(today);
+
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState<CategoryKey>('general');
   const [pri, setPri] = useState<Priority>(2);
-  const [due, setDue] = useState<string>(today);
+  const [due, setDue] = useState<string>(isNY ? NY_NEXT_DAY : today);
   const [est, setEst] = useState<string>('30');
 
   const stats = computeHeaderStats(tasks, today);
@@ -47,6 +57,8 @@ export function Header({ tasks, today, titleInputRef, onAddTask }: HeaderProps) 
     day: 'numeric',
     month: 'long',
   });
+  const heading = xm ? 'Merry Christmas' : isNY ? 'Happy New Year' : 'Today';
+  const subtitle = isNY ? 'Day off · no tasks today' : stats.subtitle;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,16 +77,32 @@ export function Header({ tasks, today, titleInputRef, onAddTask }: HeaderProps) 
 
   return (
     <>
-      <header className="wrap hd">
+      <header className={`wrap hd${xm ? ' xmas' : ''}`}>
+        <div className="xhero" aria-hidden="true">
+          <i className="ph" />
+          <i className="lt" style={{ left: '30.8%', top: '40%', animationDelay: '-0.0s' }} />
+          <i className="lt" style={{ left: '14.4%', top: '57.9%', animationDelay: '-0.8s' }} />
+          <i className="lt" style={{ left: '14.4%', top: '70.7%', animationDelay: '-1.6s' }} />
+          <i className="lt" style={{ left: '14.6%', top: '77.8%', animationDelay: '-2.4s' }} />
+        </div>
+        <div className="nyhero" aria-hidden="true">
+          <i className="ph" />
+          <i className="lt" style={{ left: '70.5%', top: '18%', animationDelay: '-0.0s' }} />
+          <i className="lt" style={{ left: '60%', top: '30.5%', animationDelay: '-0.7s' }} />
+          <i className="lt" style={{ left: '77.5%', top: '40.5%', animationDelay: '-1.4s' }} />
+          <i className="lt" style={{ left: '26%', top: '51%', animationDelay: '-2.1s' }} />
+          <i className="lt" style={{ left: '82%', top: '56%', animationDelay: '-2.8s' }} />
+          <i className="lt" style={{ left: '55%', top: '71%', animationDelay: '-3.5s' }} />
+        </div>
         <div className="cap" id="h-date">
           {dateHeading}
         </div>
-        <h1>Today</h1>
+        <h1>{heading}</h1>
         <div className="prog">
           <div className="bar" aria-hidden="true">
             <i id="bar" style={{ transform: `scaleX(${stats.progress})` }} />
           </div>
-          <span id="h-sub">{stats.subtitle}</span>
+          <span id="h-sub">{subtitle}</span>
         </div>
       </header>
 
@@ -82,7 +110,9 @@ export function Header({ tasks, today, titleInputRef, onAddTask }: HeaderProps) 
         <div className="strip panel" id="kpis">
           {stats.kpis.map((k) => (
             <div key={k.label} className={`m ${k.cls}`}>
-              <b>{k.value}</b>
+              <b>
+                <CountUpNumber value={k.value} onlyOnIntro />
+              </b>
               <span>{k.label}</span>
             </div>
           ))}
