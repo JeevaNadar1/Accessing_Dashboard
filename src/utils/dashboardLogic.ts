@@ -63,7 +63,7 @@ export function moveDayOffTasks(tasks: Task[]): { tasks: Task[]; movedTasks: Tas
 
 export const CATS: CategoryMeta[] = [
   { k: 'general', n: 'General', c: '#DADCE0' },
-  { k: 'fluid', n: 'Fluid AI', c: '#4285F4' },
+  { k: 'fluid', n: 'Fluid AI', c: '#b0a3ff' },
   { k: 'indoeuro', n: 'Indo Euro', c: '#EA4335' },
   { k: 'alps', n: 'Alps Concepts', c: '#E37400' },
 ];
@@ -74,9 +74,9 @@ export const CAT: Record<CategoryKey, CategoryMeta> = Object.fromEntries(
 
 export const ST: StatusMeta[] = [
   { k: 'todo', n: 'To do', c: '#9AA0A6' },
-  { k: 'doing', n: 'In progress', c: '#4285F4' },
+  { k: 'doing', n: 'In progress', c: '#b0a3ff' },
   { k: 'wait', n: 'Waiting on', c: '#FBBC04' },
-  { k: 'done', n: 'Completed', c: '#34A853' },
+  { k: 'done', n: 'Completed', c: '#d2ff85' },
 ];
 
 export const STN: Record<StatusKey, string> = Object.fromEntries(
@@ -86,7 +86,7 @@ export const STN: Record<StatusKey, string> = Object.fromEntries(
 export const PRI_C: Record<number, string> = {
   1: '#EA4335',
   2: '#FBBC04',
-  3: '#4285F4',
+  3: '#b0a3ff',
 };
 
 export const pad = (n: number): string => String(n).padStart(2, '0');

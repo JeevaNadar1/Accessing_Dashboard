@@ -8,7 +8,7 @@ interface InsightsViewProps {
   today: string;
 }
 
-const PRI_COLORS = ['#EA4335', '#FBBC04', '#4285F4'];
+const PRI_COLORS = ['#EA4335', '#FBBC04', '#b0a3ff'];
 
 export function InsightsView({ state, today }: InsightsViewProps) {
   const { byCat, maxCat, days, comp, maxComp, pr, prTotal, openCount, week7, onTimePct, focusSum } =

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditModal } from './components/EditModal';
 import { Header } from './components/Header';
+import { HeroScreen } from './components/HeroScreen';
 import { Sidebar } from './components/Sidebar';
 import { SlidingSeg } from './components/SlidingSeg';
 import { AllView } from './components/views/AllView';
@@ -104,6 +105,7 @@ export default function App() {
   const today = useMemo(() => ymd(new Date()), []);
   const isXmas = useMemo(() => isChristmas(today), [today]);
   const isNY = useMemo(() => isNewYearsDay(today), [today]);
+  const [showHero, setShowHero] = useState(true);
   const [loadingData, setLoadingData] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -132,13 +134,14 @@ export default function App() {
   }, [state]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('xmas', isXmas);
-    document.documentElement.classList.toggle('ny', isNY);
-    document.documentElement.classList.toggle('rton', showRoutineOnNY);
+    document.documentElement.classList.toggle('hero-active', showHero);
+    document.documentElement.classList.toggle('xmas', !showHero && isXmas);
+    document.documentElement.classList.toggle('ny', !showHero && isNY);
+    document.documentElement.classList.toggle('rton', !showHero && showRoutineOnNY);
     return () => {
-      document.documentElement.classList.remove('xmas', 'ny', 'rton');
+      document.documentElement.classList.remove('hero-active', 'xmas', 'ny', 'rton');
     };
-  }, [isXmas, isNY, showRoutineOnNY]);
+  }, [showHero, isXmas, isNY, showRoutineOnNY]);
 
   const showToast = useCallback((msg: string, canUndo: boolean) => {
     setToast((prev) => ({ msg, canUndo, seq: (prev?.seq || 0) + 1 }));
@@ -697,6 +700,17 @@ export default function App() {
 
   const editingTask = editId ? state.tasks.find((t) => t.id === editId) || null : null;
   const isWide = ui.tab === 'board' || ui.tab === 'week';
+
+  if (showHero) {
+    return (
+      <HeroScreen
+        onEnter={() => {
+          setShowHero(false);
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
+  }
 
   return (
     <>
